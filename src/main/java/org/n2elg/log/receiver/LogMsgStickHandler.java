@@ -4,7 +4,9 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelId;
 import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.util.CharsetUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -52,7 +54,75 @@ public class LogMsgStickHandler extends ChannelInboundHandlerAdapter {
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         ByteBuf in = (ByteBuf) msg;
+        ChannelId channelId = ctx.channel().id();
+        try {
+            String incoming = in.toString(CharsetUtil.UTF_8);
+            printIncomingMessages(channelId, incoming);
+            int channelKey = channelId.hashCode();
+            String mergedPayload = halfPackets.getOrDefault(channelKey, "") + incoming;
+            PayloadSplitResult splitResult = splitCompletePayload(mergedPayload);
+            if (splitResult.remainingPayload.isEmpty()) {
+                halfPackets.remove(channelKey);
+            } else {
+                halfPackets.put(channelKey, splitResult.remainingPayload);
+            }
+            if (!splitResult.completePayload.isEmpty()) {
+                ctx.fireChannelRead(splitResult.completePayload);
+            }
 
+        } finally {
+            freeMsgAsyncExecutor.free(msg);
+        }
+    }
+
+    private void printIncomingMessages(ChannelId channelId, String message) {
+        if (log.isDebugEnabled()) {
+            log.debug("Message Received in channel {}: {}", channelId, message);
+        }
+    }
+
+    /*
+     * Stack-style parser: use brace depth and ignore braces inside quoted JSON
+     * strings
+     */
+
+    private PayloadSplitResult splitCompletePayload(String payload) {
+        if (payload == null || payload.isEmpty()) {
+            return new PayloadSplitResult("", "");
+        }
+        int depth = 0;
+        int lastCompleteIndexExclusive = 0;
+        for (int index = 0; index < payload.length(); index++) {
+            char currentChar = payload.charAt(index);
+            if (currentChar == JSON_START_FLAG) {
+                depth++;
+                continue;
+            }
+            if (currentChar == JSON_END_FLAG && depth-- > 0 && depth == 0) {
+                lastCompleteIndexExclusive = skipLFCR(index, payload);
+            }
+        }
+        if (lastCompleteIndexExclusive == 0) {
+            return new PayloadSplitResult("", payload);
+        }
+        return new PayloadSplitResult(payload.substring(0, lastCompleteIndexExclusive),
+                payload.substring(lastCompleteIndexExclusive));
+    }
+
+    private int skipLFCR(int index, String payload) {
+        int completeEnd = index + 1;
+        while (completeEnd < payload.length()) {
+            char separator = payload.charAt(completeEnd);
+            if (separator == LINE_FEED || separator == CARRIAGE_RETURN) {
+                completeEnd++;
+            } else {
+                break;
+            }
+        }
+        return completeEnd;
+    }
+
+    private record PayloadSplitResult(String completePayload, String remainingPayload) {
     }
 
 }

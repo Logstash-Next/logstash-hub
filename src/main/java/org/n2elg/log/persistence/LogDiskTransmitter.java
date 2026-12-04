@@ -8,6 +8,7 @@ import java.util.function.Function;
 
 import org.apache.logging.log4j.ThreadContext;
 import org.jctools.queues.MpscArrayQueue;
+import org.n2elg.log.logevent.LogstashLogEvent;
 import org.slf4j.Logger;
 
 import lombok.extern.slf4j.Slf4j;

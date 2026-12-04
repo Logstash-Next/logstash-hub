@@ -1,4 +1,4 @@
-package org.n2elg.log.persistence;
+package org.n2elg.log.logevent;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
