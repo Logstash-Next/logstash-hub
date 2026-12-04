@@ -2,6 +2,8 @@ package org.n2elg.log.receiver;
 
 import java.util.concurrent.ConcurrentHashMap;
 
+import io.netty.buffer.ByteBuf;
+import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -45,6 +47,12 @@ public class LogMsgStickHandler extends ChannelInboundHandlerAdapter {
 
     public LogMsgStickHandler(FreeMsgAsyncExecutor freeMsgAsyncExecutor) {
         this.freeMsgAsyncExecutor = freeMsgAsyncExecutor;
+    }
+
+    @Override
+    public void channelRead(ChannelHandlerContext ctx, Object msg) {
+        ByteBuf in = (ByteBuf) msg;
+
     }
 
 }
