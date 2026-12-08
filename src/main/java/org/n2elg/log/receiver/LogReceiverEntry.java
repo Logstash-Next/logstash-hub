@@ -63,7 +63,6 @@ public class LogReceiverEntry implements EntryPoint {
 
     @Override
     public void start() throws InterruptedException, URISyntaxException, IOException {
-        String a = useIOUring ? "IOUring" : useEpoll ? "Epoll" : "Nio";
         log.info("Start log receiver with port: {}, ioThread: {}, socketBacklog: {}, IO type: {}", port, wokerCount,
                 socketBacklog, (useIOUring ? "IOUring" : useEpoll ? "Epoll" : "Nio"));
         try {
