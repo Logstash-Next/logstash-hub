@@ -29,7 +29,7 @@
         <RollingRandomAccessFile bufferSize="4194304" name="ServicesLogAppender" filePermissions="rwxr-xr-x"
             fileName="${sys:CON_LOG_PATH:-xds_logs}/${SERVICE_LOG_NAME}.log"
             filePattern="${sys:CON_LOG_PATH:-xds_logs}/${SERVICE_LOG_NAME}_%d{yyyy_MM_dd_HHmmss}.log.gz">
-            <PatternLayout pattern="${APP_LOG_LEVEL}" />
+            <PatternLayout pattern="${SERVICE_LOG_PATTERN}" />
             <Policies>
                 <OnStartupTriggeringPolicy />
                 <SizeBasedTriggeringPolicy size="${sys:SRV_LOG_SIZE:-1 GB}" />

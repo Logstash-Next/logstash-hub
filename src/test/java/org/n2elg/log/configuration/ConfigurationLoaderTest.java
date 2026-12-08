@@ -40,7 +40,7 @@ class ConfigurationLoaderTest {
         assertEquals(30081, configuration.getSseServer().getPort());
         assertEquals(65536, configuration.getSseServer().getMaxConcurrentLogStreams());
 
-        assertEquals("/var/logs/logstash-hub/", configuration.getLog().getLogPath());
+        assertEquals("logs/logstash-hub/", configuration.getLog().getLogPath());
         assertEquals("2 GB", configuration.getLog().getMaxSingleLogSize());
         assertEquals("20 GB", configuration.getLog().getMaxAccumulatedLogSize());
         assertEquals("P60D", configuration.getLog().getMaxLastModified());

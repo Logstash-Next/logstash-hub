@@ -190,6 +190,9 @@
                 <configuration>
                     <useModulePath>false</useModulePath>
                     <failIfNoTests>true</failIfNoTests>
+                    <systemPropertyVariables>
+                        <log4j2.configurationFile>log4j2-test.xml</log4j2.configurationFile>
+                    </systemPropertyVariables>
                     <includes>
                         <include>**/*Test.java</include>
                     </includes>
