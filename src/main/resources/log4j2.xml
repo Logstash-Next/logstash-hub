@@ -21,7 +21,7 @@
             </Policies>
             <DefaultRolloverStrategy max="20">
                 <Delete basePath="${env:LOG_FOLDER:-logs}" maxDepth="2">
-                    <IfAccumulatedFileCount exceeds="1 GB" />
+                    <IfAccumulatedFileSize exceeds="1 GB" />
                 </Delete>
             </DefaultRolloverStrategy>
         </RollingRandomAccessFile>
@@ -50,8 +50,8 @@
             <AppenderRef ref="Console" />
             <AppenderRef ref="LogstashHubFileAppender" />
         </asyncRoot>
-        <asyncRoot name="org.n2elg.log.logstash.writer" level="${APP_LOG_LEVEL}" additivity="false">
+        <asyncLogger name="org.n2elg.log.logstash.writer" level="${APP_LOG_LEVEL}" additivity="false">
             <AppenderRef ref="ServicesLogAppender" />
-        </asyncRoot>
+        </asyncLogger>
     </Loggers>
 </Configuration>

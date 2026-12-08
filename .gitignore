@@ -3,6 +3,7 @@
 
 # Log files
 *.log
+logs/*
 
 # BlueJ files
 *.ctxt

@@ -13,7 +13,7 @@ port = 30081
 maxConcurrentLogStreams = 65536
 
 [log]
-logPath = "/var/logs/logstash-hub/"
+logPath = "logs/logstash-hub/"
 maxSingleLogSize = "2 GB"
 maxAccumulatedLogSize = "20 GB"
 # ISO-8601 Durations
