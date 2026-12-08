@@ -7,7 +7,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 import org.apache.logging.log4j.ThreadContext;
-import org.jctools.queues.MpscArrayQueue;
+import org.jctools.queues.varhandle.MpscVarHandleArrayQueue;
 import org.n2elg.log.logevent.LogstashLogEvent;
 import org.slf4j.Logger;
 
@@ -27,7 +27,7 @@ public class LogDiskTransmitter implements LogTransmitter, Runnable {
     private static final int MAX_RETRY_TIME = 20;
     private final ObjectReader jsonReader;
     private final Logger logWriter;
-    private MpscArrayQueue<String> logStreamQueue;
+    private MpscVarHandleArrayQueue<String> logStreamQueue;
     private final String writerName;
     private final Thread consumer;
 
@@ -45,7 +45,7 @@ public class LogDiskTransmitter implements LogTransmitter, Runnable {
         this.jsonReader = mapper.readerFor(new TypeReference<LogstashLogEvent>() {
         });
         this.logWriter = logWriter;
-        this.logStreamQueue = new MpscArrayQueue<>(maxConcurrentLog);
+        this.logStreamQueue = new MpscVarHandleArrayQueue<>(maxConcurrentLog);
         this.writerName = "DiskWriter-" + (index + 1);
         this.consumer = new Thread(this, this.writerName);
         this.consumer.setDaemon(false);

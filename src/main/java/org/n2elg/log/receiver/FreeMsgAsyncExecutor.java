@@ -4,17 +4,17 @@ import java.util.concurrent.TimeUnit;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.util.ReferenceCountUtil;
-import org.jctools.queues.MpscArrayQueue;
+import org.jctools.queues.varhandle.MpscVarHandleArrayQueue;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 public class FreeMsgAsyncExecutor {
     private static final long INNER_THREAD_SLEEP_MILLIS = 20L;
-    private final MpscArrayQueue<Object> logStreamQueue;
+    private final MpscVarHandleArrayQueue<Object> logStreamQueue;
     private final Thread t;
 
     public FreeMsgAsyncExecutor(int maxConcurrentCount) {
-        logStreamQueue = new MpscArrayQueue<>(maxConcurrentCount);
+        logStreamQueue = new MpscVarHandleArrayQueue<>(maxConcurrentCount);
         t = new Thread(getRunnable(), "FreeMsgAysncExecturor");
         t.setDaemon(true);
         t.start();

@@ -26,13 +26,34 @@
         <jackson-module.version>3.2.2</jackson-module.version>
         <jasypy.version>1.9.3</jasypy.version>
         <ok.http3.version>4.12.0</ok.http3.version>
+        <kotlin.version>1.9.10</kotlin.version>
         <junit.version>5.14.3</junit.version>
         <hamcrest.version>2.2</hamcrest.version>
         <mockito.version>5.5.0</mockito.version>
-        <jctools.version>4.0.6</jctools.version>
+        <jctools.version>4.0.7</jctools.version>
         <lombok.version>1.18.46</lombok.version>
-        <junit-platform.version>1.14.3</junit-platform.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Align Kotlin runtime dependencies brought in by OkHttp and Okio. -->
+            <dependency>
+                <groupId>org.jetbrains.kotlin</groupId>
+                <artifactId>kotlin-bom</artifactId>
+                <version>${kotlin.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <!-- Keep Jupiter and Platform aligned, including Mockito's transitive API dependency. -->
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -115,7 +136,7 @@
         </dependency>
         <dependency>
             <groupId>org.jctools</groupId>
-            <artifactId>jctools-core</artifactId>
+            <artifactId>jctools-core-jdk11</artifactId>
             <version>${jctools.version}</version>
         </dependency>
         <dependency>
@@ -133,13 +154,11 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
-            <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.junit.platform</groupId>
             <artifactId>junit-platform-launcher</artifactId>
-            <version>${junit-platform.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -165,6 +184,29 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.6.3</version>
+                <executions>
+                    <execution>
+                        <id>check-dependency-convergence</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <dependencyConvergence>
+                                    <!-- Include test dependencies, which the rule normally excludes. -->
+                                    <excludedScopes>
+                                        <scope>provided</scope>
+                                    </excludedScopes>
+                                </dependencyConvergence>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

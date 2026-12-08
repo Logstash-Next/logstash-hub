@@ -32,9 +32,10 @@ public class LogstashHub {
         MsgDispatcher sseLogDispatcher = new PooledSseLogDispatcher();
         EntryPoint logReceiverEntry = new LogReceiverEntry(config.getReceiver(), sseLogDispatcher);
         EntryPoint sseEntryPoint = new LogStashWebServer();
+        gracefulShutdown(sseEntryPoint, logReceiverEntry);
         logReceiverEntry.start();
         sseEntryPoint.start();
-        gracefulShutdown(sseEntryPoint, logReceiverEntry);
+
     }
 
     private static void gracefulShutdown(EntryPoint sseEntry, EntryPoint logReceiverEntry) {

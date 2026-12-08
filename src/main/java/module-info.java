@@ -8,7 +8,7 @@ module org.n2elg.log {
     requires io.netty.transport.classes.io_uring;
     requires io.netty.transport.epoll.linux.x86_64;
     requires io.netty.transport.io_uring.linux.x86_64;
-    requires org.jctools.core;
+    requires org.jctools.core.jdk11;
 
     requires org.slf4j;
     requires org.apache.logging.log4j;
