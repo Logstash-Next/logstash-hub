@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Configuration status="WARN">
     <Properties>
-        <Property name="DEFAULT_LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level %logger{36} -%msg%n</Property>
+        <Property name="DEFAULT_LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%t] %-5level %logger{36} - %msg%n</Property>
         <Property name="APP_LOG_LEVEL">INFO</Property>
         <Property name="SERVICE_LOG_PATTERN">%X{TS} %X{LL} [h:%X{HN}] [s:%X{SN}] [pid:%X{PID}] [txId:%X{TX_ID}] [u:%X{UN}] %msg%n</Property>
         <Property name="SERVICE_LOG_NAME">Hub</Property>
