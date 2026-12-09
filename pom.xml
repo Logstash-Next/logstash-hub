@@ -277,8 +277,8 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <!-- JaCoCo's minimum is inclusive. Use the next double above 60%. -->
-                                            <minimum>0.6000000000000001</minimum>
+                                            <!-- Require at least 80% project-wide line coverage. -->
+                                            <minimum>0.80</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
