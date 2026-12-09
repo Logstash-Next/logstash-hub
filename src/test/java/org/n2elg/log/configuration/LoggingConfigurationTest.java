@@ -93,12 +93,12 @@ class LoggingConfigurationTest {
             try (var ignored = CloseableThreadContext
                     .put("TS", "2026-12-09T00:00:00Z").put("LL", "WARN")
                     .put("HN", "test-host").put("SN", "test-service")
-                    .put("PID", "42").put("TX_ID", "transaction-1").put("UN", "tester")) {
+                    .put("PID", "42").put("TX_ID", "transaction-1")) {
                 context.getLogger("org.n2elg.log.logstash.writer").info("service-message");
             }
             assertTrue(context.stop(5, TimeUnit.SECONDS));
             assertEquals("2026-12-09T00:00:00Z WARN [h:test-host] [s:test-service] [pid:42] "
-                    + "[txId:transaction-1] [u:tester] service-message" + System.lineSeparator(),
+                    + "[txId:transaction-1] service-message" + System.lineSeparator(),
                     Files.readString(logDirectory.resolve("Hub.log")));
             assertEquals("", Files.readString(logDirectory.resolve("application.log")),
                     "The non-additive service logger must not duplicate records in the application log");

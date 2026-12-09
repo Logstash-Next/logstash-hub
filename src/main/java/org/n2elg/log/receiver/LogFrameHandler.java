@@ -10,7 +10,7 @@ import io.netty.util.CharsetUtil;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class LogMsgStickHandler extends ChannelInboundHandlerAdapter {
+public class LogFrameHandler extends ChannelInboundHandlerAdapter {
 
     private static final ConcurrentHashMap<Integer, String> halfPackets = new ConcurrentHashMap<>();
     private static final char JSON_START_FLAG = '{';
@@ -47,7 +47,7 @@ public class LogMsgStickHandler extends ChannelInboundHandlerAdapter {
      * allowing output to be sent all at once.
      */
 
-    public LogMsgStickHandler(FreeMsgAsyncExecutor freeMsgAsyncExecutor) {
+    public LogFrameHandler(FreeMsgAsyncExecutor freeMsgAsyncExecutor) {
         this.freeMsgAsyncExecutor = freeMsgAsyncExecutor;
     }
 

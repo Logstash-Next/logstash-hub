@@ -71,7 +71,7 @@ public class LogReceiverEntry implements EntryPoint {
 
                 @Override
                 protected void initChannel(SocketChannel ch) throws Exception {
-                    ch.pipeline().addLast("log-decoder", new LogMsgStickHandler(freeMsgAsyncExecutor));
+                    ch.pipeline().addLast("log-decoder", new LogFrameHandler(freeMsgAsyncExecutor));
                     ch.pipeline().addLast("log-dispatcher",
                             new LogMsgDispatcherHandler(sseLogDispatcher, consolDispatcher));
                     ch.pipeline().addLast("exception-handler", new LogReceiverExceptionHandler());
