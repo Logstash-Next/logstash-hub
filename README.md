@@ -63,3 +63,15 @@ maxCountOfCompressedPerHour = 16
 - `[receiver]` -> `LogRecieverConfiguration`
 - `[sseServer]` -> `SSEConfiguration`
 - `[log]` -> `Log4j2Configuration`
+
+## License
+
+logstash-hub is licensed under the GNU General Public License, version 3 only
+(`GPL-3.0-only`). See [LICENSE](LICENSE) for the full terms.
+
+Commercial use is allowed. Distributing the software, including modified versions,
+requires compliance with GPLv3, including its corresponding-source and copyleft
+requirements. Merely running the software as a network service does not trigger
+a source-disclosure requirement under GPLv3.
+
+Third-party components remain subject to their respective licenses.
