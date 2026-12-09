@@ -26,5 +26,6 @@ module org.n2elg.log {
 
     opens org.n2elg.log.configuration to tools.jackson.databind;
     opens org.n2elg.log.persistence to tools.jackson.databind;
+    opens org.n2elg.log.logevent to tools.jackson.databind;
 
 }
