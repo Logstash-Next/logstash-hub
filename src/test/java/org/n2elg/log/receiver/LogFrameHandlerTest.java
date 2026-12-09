@@ -323,6 +323,50 @@ class LogFrameHandlerTest {
         assertNull(channel.readInbound());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "unexpected }", "expected {", "nested {{ braces }} and }",
+            "quoted \"}\" and \"{\"", "backslash before brace \\}",
+            "backslash then quote \\\"} and {", "trailing backslash \\",
+            "two trailing backslashes \\\\", "three trailing backslashes \\\\\\"
+    })
+    void ignoresBracesInStringsAcrossEveryPacketBoundary(String message) {
+        EmbeddedChannel channel = channel();
+        String payload = JSON.writeValueAsString(Map.of("message", message)) + "\n";
+        byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+        assertEquals(message, JSON.readTree(payload).get("message").asString());
+
+        // Keep the final object brace and LF together. Every earlier split must
+        // wait, including splits between a backslash and an escaped quote.
+        for (int split = 1; split < bytes.length - 1; split++) {
+            assertFalse(send(channel, bytes, 0, split), "Premature frame at byte boundary " + split);
+            assertNull(channel.readInbound());
+            assertTrue(send(channel, bytes, split, bytes.length - split));
+            assertEquals(payload, channel.readInbound());
+            assertNull(channel.readInbound());
+        }
+    }
+
+    @Test
+    void handlesBracesInKeysAndNestedValuesWithoutMergingTheFollowingPartialEvent() {
+        EmbeddedChannel channel = channel();
+        String first = JSON.writeValueAsString(Map.of("key}with{braces", Map.of(
+                "items", List.of(Map.of("message", "unexpected }"), Map.of("message", "expected {"))))) + "\n";
+        String second = "{\"message\":\"next } event\"}\n";
+        int split = second.indexOf('}') + 1;
+
+        assertTrue(send(channel, first + second.substring(0, split)));
+        assertEquals(first, channel.readInbound());
+        assertNull(channel.readInbound());
+        assertTrue(send(channel, second.substring(split)));
+        assertEquals(second, channel.readInbound());
+        assertNull(channel.readInbound());
+
+        assertTrue(send(channel, first + second));
+        assertEquals(first + second, channel.readInbound());
+        assertNull(channel.readInbound());
+    }
+
     @Test
     void emptyBufferDoesNotDiscardAPartialEncoderEvent() {
         EmbeddedChannel channel = channel();

@@ -82,8 +82,9 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
     }
 
     /*
-     * Stack-style parser: use brace depth and ignore braces inside quoted JSON
-     * strings
+     * Frame objects without parsing JSON values. Skip quoted strings using
+     * indexOf instead of checking every character for braces and escapes.
+     * The retained partial payload is rescanned on the next read.
      */
 
     private PayloadSplitResult splitCompletePayload(String payload) {
@@ -94,6 +95,13 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
         int lastCompleteIndexExclusive = 0;
         for (int index = 0; index < payload.length(); index++) {
             char currentChar = payload.charAt(index);
+            if (currentChar == '"') {
+                index = findStringEnd(payload, index);
+                if (index < 0) {
+                    break;
+                }
+                continue;
+            }
             if (currentChar == JSON_START_FLAG) {
                 depth++;
                 continue;
@@ -107,6 +115,21 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
         }
         return new PayloadSplitResult(payload.substring(0, lastCompleteIndexExclusive),
                 payload.substring(lastCompleteIndexExclusive));
+    }
+
+    private int findStringEnd(String payload, int openingQuote) {
+        int quote = openingQuote;
+        while ((quote = payload.indexOf('"', quote + 1)) >= 0) {
+            int beforeBackslashes = quote - 1;
+            while (beforeBackslashes > openingQuote && payload.charAt(beforeBackslashes) == '\\') {
+                beforeBackslashes--;
+            }
+            // An odd number of consecutive backslashes escapes this quote.
+            if (((quote - beforeBackslashes - 1) & 1) == 0) {
+                return quote;
+            }
+        }
+        return -1;
     }
 
     private int skipLFCR(int index, String payload) {
