@@ -7,6 +7,12 @@ socketReceiveBuffSize = 2097152 # 2M
 dispatcherStrategy = "RANDOM"
 freeMsgAsyncQueueSize = 2097152 # 2^21
 logDispatcherQueueSize = 65536
+tlsEnabled = false
+# tlsCertChainPath = ""
+# tlsPrivateKeyPath = ""
+# tlsPrivateKeyPassword = ""
+# tlsTrustCertChainPath = ""
+# tlsRequireClientAuth = false
 
 [sseServer]
 port = 30081

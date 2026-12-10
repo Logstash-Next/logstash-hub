@@ -17,7 +17,7 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
     private static final byte ESCAPE_FLAG = '\\';
     private static final byte LINE_FEED = '\n';
     private static final byte CARRIAGE_RETURN = '\r';
-    private static final int DEFAULT_PENDING_CAPACITY = 1024;
+    private static final int DEFAULT_PENDING_CAPACITY = 16 * 1024;
     private static final int SHRINK_THRESHOLD_BYTES = 256 * 1024;
 
     private final FreeMsgAsyncExecutor freeMsgAsyncExecutor;

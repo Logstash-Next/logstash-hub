@@ -29,6 +29,7 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.project.singleInstanceOnly>Y</maven.project.singleInstanceOnly>
         <netty.version>4.2.22.Final</netty.version>
+        <netty.tcnative.version>2.0.86.Final</netty.tcnative.version>
         <disruptor.version>4.0.0</disruptor.version>
         <log4j2.version>2.26.1</log4j2.version>
         <jackson-module.version>3.3.0</jackson-module.version>
@@ -73,6 +74,11 @@
             <groupId>io.netty</groupId>
             <artifactId>netty-handler</artifactId>
             <version>${netty.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-tcnative-boringssl-static</artifactId>
+            <version>${netty.tcnative.version}</version>
         </dependency>
         <dependency>
             <groupId>io.netty</groupId>

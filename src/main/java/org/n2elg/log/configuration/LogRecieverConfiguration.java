@@ -11,4 +11,10 @@ public class LogRecieverConfiguration {
     private String dispatcherStrategy;
     private int freeMsgAsyncQueueSize;
     private int logDispatcherQueueSize;
+    private boolean tlsEnabled;
+    private String tlsCertChainPath;
+    private String tlsPrivateKeyPath;
+    private String tlsPrivateKeyPassword;
+    private String tlsTrustCertChainPath;
+    private boolean tlsRequireClientAuth;
 }
