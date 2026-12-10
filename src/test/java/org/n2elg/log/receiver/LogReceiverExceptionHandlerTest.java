@@ -20,12 +20,14 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import io.netty.channel.embedded.EmbeddedChannel;
+import io.netty.handler.timeout.ReadTimeoutException;
 
 class LogReceiverExceptionHandlerTest {
 
     static Stream<Arguments> exceptions() {
         return Stream.of(
                 Arguments.of(new SocketException("Connection reset"), Level.WARN),
+                Arguments.of(ReadTimeoutException.INSTANCE, Level.WARN),
                 Arguments.of(new SocketException("Broken pipe"), Level.ERROR),
                 Arguments.of(new IllegalStateException("unexpected failure"), Level.ERROR));
     }
@@ -56,7 +58,7 @@ class LogReceiverExceptionHandlerTest {
             assertEquals(expectedLevel, event.getLevel());
             if (expectedLevel == Level.WARN) {
                 String message = event.getMessage().getFormattedMessage();
-                assertTrue(message.contains("Connection reset"));
+                assertTrue(message.contains("Connection reset") || message.contains("Read timeout"));
                 assertTrue(message.contains(channel.remoteAddress().toString()));
             } else {
                 assertSame(cause, event.getThrown(), "Unexpected errors must retain their stack trace");

@@ -3,6 +3,7 @@ package org.n2elg.log.receiver;
 import java.io.File;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.SSLException;
 
@@ -34,6 +35,7 @@ import io.netty.handler.ssl.OpenSsl;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.SslProvider;
+import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.util.NettyRuntime;
 import lombok.extern.slf4j.Slf4j;
 
@@ -53,6 +55,7 @@ public class LogReceiverEntry implements EntryPoint {
     private final FreeMsgAsyncExecutor freeMsgAsyncExecutor;
     private final int socketSendBuff;
     private final int socketReceiveBuff;
+    private final int readTimeoutSeconds;
     private final SslContext sslContext;
 
     public LogReceiverEntry(LogRecieverConfiguration config, MsgDispatcher dispatcher) {
@@ -68,20 +71,25 @@ public class LogReceiverEntry implements EntryPoint {
                 DispatcherStrategy.valueOf(config.getDispatcherStrategy()));
         this.socketSendBuff = config.getSocketSendBuffSize();
         this.socketReceiveBuff = config.getSocketReceiveBuffSize();
+        this.readTimeoutSeconds = config.getReadTimeoutSeconds();
         this.sslContext = config.isTlsEnabled() ? buildSslContext(config) : null;
     }
 
     @Override
     public void start() throws InterruptedException, URISyntaxException, IOException {
-        log.info("Start log receiver with port: {}, ioThread: {}, socketBacklog: {}, IO type: {}, TLS: {}", port,
-                wokerCount, socketBacklog, (useIOUring ? "IOUring" : useEpoll ? "Epoll" : "Nio"),
-                sslContext != null ? (OpenSsl.isAvailable() ? "OpenSSL" : "JDK") : "disabled");
+        log.info("Start log receiver with port: {}, ioThread: {}, socketBacklog: {}, IO type: {}, TLS: {}, readTimeoutSeconds: {}",
+                port, wokerCount, socketBacklog, (useIOUring ? "IOUring" : useEpoll ? "Epoll" : "Nio"),
+                sslContext != null ? (OpenSsl.isAvailable() ? "OpenSSL" : "JDK") : "disabled", readTimeoutSeconds);
         try {
             ServerBootstrap b = new ServerBootstrap();
             b.group(bossGroup, workerGroup).channel(getChannel()).childHandler(new ChannelInitializer<SocketChannel>() {
 
                 @Override
                 protected void initChannel(SocketChannel ch) throws Exception {
+                    if (readTimeoutSeconds > 0) {
+                        ch.pipeline().addLast("read-timeout",
+                                new ReadTimeoutHandler(readTimeoutSeconds, TimeUnit.SECONDS));
+                    }
                     if (sslContext != null) {
                         ch.pipeline().addLast("ssl", sslContext.newHandler(ch.alloc()));
                     }

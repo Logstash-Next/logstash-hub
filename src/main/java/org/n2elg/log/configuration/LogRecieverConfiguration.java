@@ -11,6 +11,7 @@ public class LogRecieverConfiguration {
     private String dispatcherStrategy;
     private int freeMsgAsyncQueueSize;
     private int logDispatcherQueueSize;
+    private int readTimeoutSeconds;
     private boolean tlsEnabled;
     private String tlsCertChainPath;
     private String tlsPrivateKeyPath;

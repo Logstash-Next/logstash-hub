@@ -170,6 +170,43 @@ class LogReceiverEntryTest {
         assertThrows(IllegalArgumentException.class, () -> new LogReceiverEntry(config, noop));
     }
 
+    @Test
+    @Timeout(20)
+    void closesIdleConnectionWhenReadTimeoutIsConfigured() throws Exception {
+        MsgDispatcher noop = new MsgDispatcher() {
+            @Override
+            public void transfer(String message, ChannelId channelId) {
+            }
+
+            @Override
+            public void shutdown() {
+            }
+        };
+        LogRecieverConfiguration config = new LogRecieverConfiguration();
+        config.setPort(0);
+        config.setSocketBacklog(16);
+        config.setSocketSendBuffSize(8192);
+        config.setSocketReceiveBuffSize(8192);
+        config.setDispatcherStrategy("HASH");
+        config.setFreeMsgAsyncQueueSize(32);
+        config.setLogDispatcherQueueSize(32);
+        config.setReadTimeoutSeconds(1);
+
+        LogReceiverEntry receiver = new LogReceiverEntry(config, noop);
+        try {
+            receiver.start();
+            int port = ((InetSocketAddress) receiver.f.channel().localAddress()).getPort();
+            try (Socket client = new Socket()) {
+                client.connect(new InetSocketAddress("127.0.0.1", port), 5000);
+                client.setSoTimeout(5000);
+                // Server should close the idle socket after ~1 second without sending any data.
+                assertEquals(-1, client.getInputStream().read());
+            }
+        } finally {
+            receiver.stop();
+        }
+    }
+
     private static void write(Socket socket, String message) throws Exception {
         socket.getOutputStream().write(message.getBytes(StandardCharsets.UTF_8));
         socket.getOutputStream().flush();
