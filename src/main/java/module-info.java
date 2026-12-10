@@ -3,6 +3,7 @@ module org.n2elg.log {
 
     requires io.netty.buffer;
     requires io.netty.common;
+    requires io.netty.handler;
     requires io.netty.transport;
     requires io.netty.transport.classes.epoll;
     requires io.netty.transport.classes.io_uring;
@@ -26,5 +27,6 @@ module org.n2elg.log {
 
     opens org.n2elg.log.configuration to tools.jackson.databind;
     opens org.n2elg.log.persistence to tools.jackson.databind;
+    opens org.n2elg.log.logevent to tools.jackson.databind;
 
 }

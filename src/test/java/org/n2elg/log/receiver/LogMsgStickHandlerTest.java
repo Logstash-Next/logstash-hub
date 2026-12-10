@@ -384,7 +384,7 @@ class LogMsgStickHandlerTest {
 
     private EmbeddedChannel channel() {
         EmbeddedChannel channel = new EmbeddedChannel(DefaultChannelId.newInstance(),
-                new LogMsgStickHandler(releaseExecutor));
+                new LogFrameHandler(releaseExecutor));
         channels.add(channel);
         return channel;
     }

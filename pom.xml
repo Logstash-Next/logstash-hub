@@ -9,6 +9,14 @@
     <version>1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
+    <licenses>
+        <license>
+            <name>GNU General Public License, version 3 only (GPL-3.0-only)</name>
+            <url>https://www.gnu.org/licenses/gpl-3.0.html</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
     <scm>
         <url>https://github.com/N2elg/logstash-hub</url>
     </scm>
@@ -20,13 +28,14 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.project.singleInstanceOnly>Y</maven.project.singleInstanceOnly>
-        <netty.version>4.2.18.Final</netty.version>
+        <netty.version>4.2.22.Final</netty.version>
+        <netty.tcnative.version>2.0.86.Final</netty.tcnative.version>
         <disruptor.version>4.0.0</disruptor.version>
-        <log4j2.version>2.25.4</log4j2.version>
-        <jackson-module.version>3.2.2</jackson-module.version>
+        <log4j2.version>2.26.1</log4j2.version>
+        <jackson-module.version>3.3.0</jackson-module.version>
         <jasypy.version>1.9.3</jasypy.version>
-        <ok.http3.version>4.12.0</ok.http3.version>
-        <kotlin.version>1.9.10</kotlin.version>
+        <ok.http3.version>5.5.1</ok.http3.version>
+        <kotlin.version>2.1.21</kotlin.version>
         <junit.version>5.14.3</junit.version>
         <hamcrest.version>2.2</hamcrest.version>
         <mockito.version>5.5.0</mockito.version>
@@ -65,6 +74,11 @@
             <groupId>io.netty</groupId>
             <artifactId>netty-handler</artifactId>
             <version>${netty.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.netty</groupId>
+            <artifactId>netty-tcnative-boringssl-static</artifactId>
+            <version>${netty.tcnative.version}</version>
         </dependency>
         <dependency>
             <groupId>io.netty</groupId>
@@ -147,7 +161,7 @@
         </dependency>
         <dependency>
             <groupId>com.squareup.okhttp3</groupId>
-            <artifactId>okhttp</artifactId>
+            <artifactId>okhttp-jvm</artifactId>
             <version>${ok.http3.version}</version>
             <scope>test</scope>
         </dependency>
@@ -269,8 +283,8 @@
                                         <limit>
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
-                                            <!-- JaCoCo's minimum is inclusive. Use the next double above 60%. -->
-                                            <minimum>0.6000000000000001</minimum>
+                                            <!-- Require at least 80% project-wide line coverage. -->
+                                            <minimum>0.80</minimum>
                                         </limit>
                                     </limits>
                                 </rule>
@@ -294,6 +308,14 @@
         </plugins>
 
         <resources>
+            <resource>
+                <directory>${project.basedir}</directory>
+                <targetPath>META-INF</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>LICENSE</include>
+                </includes>
+            </resource>
             <resource>
                 <directory>${basedir}/src/main/resources</directory>
                 <filtering>true</filtering>

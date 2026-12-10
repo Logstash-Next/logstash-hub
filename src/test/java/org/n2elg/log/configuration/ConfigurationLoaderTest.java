@@ -31,11 +31,12 @@ class ConfigurationLoaderTest {
 
         assertEquals(38787, configuration.getReceiver().getPort());
         assertEquals(1024, configuration.getReceiver().getSocketBacklog());
-        assertEquals(2097152, configuration.getReceiver().getSocketSendBuffSize());
-        assertEquals(2097152, configuration.getReceiver().getSocketReceiveBuffSize());
+        assertEquals(262144, configuration.getReceiver().getSocketSendBuffSize());
+        assertEquals(262144, configuration.getReceiver().getSocketReceiveBuffSize());
         assertEquals("RANDOM", configuration.getReceiver().getDispatcherStrategy());
         assertEquals(2097152, configuration.getReceiver().getFreeMsgAsyncQueueSize());
         assertEquals(65536, configuration.getReceiver().getLogDispatcherQueueSize());
+        assertEquals(300, configuration.getReceiver().getReadTimeoutSeconds());
 
         assertEquals(30081, configuration.getSseServer().getPort());
         assertEquals(65536, configuration.getSseServer().getMaxConcurrentLogStreams());
