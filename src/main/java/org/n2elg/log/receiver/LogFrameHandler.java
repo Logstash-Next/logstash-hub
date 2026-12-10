@@ -1,8 +1,7 @@
 package org.n2elg.log.receiver;
 
-import java.util.concurrent.ConcurrentHashMap;
-
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelId;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -12,12 +11,22 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class LogFrameHandler extends ChannelInboundHandlerAdapter {
 
-    private static final ConcurrentHashMap<Integer, String> halfPackets = new ConcurrentHashMap<>();
-    private static final char JSON_START_FLAG = '{';
-    private static final char JSON_END_FLAG = '}';
-    private static final char LINE_FEED = '\n';
-    private static final char CARRIAGE_RETURN = '\r';
+    private static final byte JSON_START_FLAG = '{';
+    private static final byte JSON_END_FLAG = '}';
+    private static final byte QUOTE_FLAG = '"';
+    private static final byte ESCAPE_FLAG = '\\';
+    private static final byte LINE_FEED = '\n';
+    private static final byte CARRIAGE_RETURN = '\r';
+    private static final int DEFAULT_PENDING_CAPACITY = 1024;
+    private static final int SHRINK_THRESHOLD_BYTES = 256 * 1024;
+
     private final FreeMsgAsyncExecutor freeMsgAsyncExecutor;
+
+    // Channel-scoped heap buffer and incremental parser state (single EventLoop
+    // thread, lock-free).
+    private ByteBuf pendingBuf = Unpooled.EMPTY_BUFFER;
+    private int depth = 0;
+    private boolean inString = false;
 
     /**
      * This decoder is to resolve the problem of TCP sticky packet or half packet
@@ -56,28 +65,81 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
         ByteBuf in = (ByteBuf) msg;
         ChannelId channelId = ctx.channel().id();
         try {
-            String incoming = in.toString(CharsetUtil.UTF_8);
-            printIncomingMessages(channelId, incoming);
-            int channelKey = channelId.hashCode();
-            String mergedPayload = halfPackets.getOrDefault(channelKey, "") + incoming;
-            PayloadSplitResult splitResult = splitCompletePayload(mergedPayload);
-            if (splitResult.remainingPayload.isEmpty()) {
-                halfPackets.remove(channelKey);
-            } else {
-                halfPackets.put(channelKey, splitResult.remainingPayload);
+            int incomingLen = in.readableBytes();
+            if (incomingLen == 0) {
+                return;
             }
-            if (!splitResult.completePayload.isEmpty()) {
-                ctx.fireChannelRead(splitResult.completePayload);
-            }
+            int readerIndex = in.readerIndex();
+            printIncomingMessages(channelId, in, readerIndex, incomingLen);
 
+            if (pendingBuf.readableBytes() == 0) {
+                handleWithoutPending(ctx, in, readerIndex, incomingLen);
+            } else {
+                handleWithPending(ctx, in, readerIndex, incomingLen);
+            }
         } finally {
             freeMsgAsyncExecutor.free(msg);
         }
     }
 
-    private void printIncomingMessages(ChannelId channelId, String message) {
+    @Override
+    public void channelInactive(ChannelHandlerContext ctx) throws Exception {
+        resetState();
+        super.channelInactive(ctx);
+    }
+
+    @Override
+    public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
+        resetState();
+        super.handlerRemoved(ctx);
+    }
+
+    private void handleWithoutPending(ChannelHandlerContext ctx, ByteBuf in, int readerIndex, int incomingLen) {
+        int endExclusive = readerIndex + incomingLen;
+        int lastCompleteEnd = splitComplete(in, readerIndex, endExclusive);
+        if (lastCompleteEnd == 0) {
+            appendToPending(in, readerIndex, incomingLen);
+            return;
+        }
+        String completePayload = in.toString(readerIndex, lastCompleteEnd - readerIndex, CharsetUtil.UTF_8);
+        int remaining = endExclusive - lastCompleteEnd;
+        if (remaining > 0) {
+            appendToPending(in, lastCompleteEnd, remaining);
+        }
+        ctx.fireChannelRead(completePayload);
+    }
+
+    private void handleWithPending(ChannelHandlerContext ctx, ByteBuf in, int readerIndex, int incomingLen) {
+        // Compact only when remaining writable space cannot fit the incoming chunk.
+        if (pendingBuf.writableBytes() < incomingLen) {
+            pendingBuf.discardReadBytes();
+        }
+        int oldWriterIndex = pendingBuf.writerIndex();
+        appendToPending(in, readerIndex, incomingLen);
+        int newWriterIndex = pendingBuf.writerIndex();
+
+        int lastCompleteEnd = splitComplete(pendingBuf, oldWriterIndex, newWriterIndex);
+        if (lastCompleteEnd == 0) {
+            return;
+        }
+
+        int currentReaderIndex = pendingBuf.readerIndex();
+        String completePayload = pendingBuf.toString(
+                currentReaderIndex, lastCompleteEnd - currentReaderIndex, CharsetUtil.UTF_8);
+        pendingBuf.readerIndex(lastCompleteEnd);
+        if (pendingBuf.readableBytes() == 0) {
+            pendingBuf.clear();
+            if (pendingBuf.capacity() > SHRINK_THRESHOLD_BYTES) {
+                pendingBuf = Unpooled.EMPTY_BUFFER;
+            }
+        }
+        ctx.fireChannelRead(completePayload);
+    }
+
+    private void printIncomingMessages(ChannelId channelId, ByteBuf in, int readerIndex, int length) {
         if (log.isDebugEnabled()) {
-            log.debug("Message Received in channel {}: {}", channelId, message);
+            log.debug("Message Received in channel {}: {}", channelId,
+                    in.toString(readerIndex, length, CharsetUtil.UTF_8));
         }
     }
 
@@ -87,65 +149,83 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
      * The retained partial payload is rescanned on the next read.
      */
 
-    private PayloadSplitResult splitCompletePayload(String payload) {
-        if (payload == null || payload.isEmpty()) {
-            return new PayloadSplitResult("", "");
+    private int splitComplete(ByteBuf buf, int startInclusive, int endExclusive) {
+        int lastCompleteEnd = 0;
+        int index = startInclusive;
+
+        // Resume scanning inside an unclosed string from the previous packet.
+        if (inString) {
+            int closeQuote = findStringEnd(buf, index, endExclusive);
+            if (closeQuote < 0) {
+                return 0;
+            }
+            inString = false;
+            index = closeQuote + 1;
         }
-        int depth = 0;
-        int lastCompleteIndexExclusive = 0;
-        for (int index = 0; index < payload.length(); index++) {
-            char currentChar = payload.charAt(index);
-            if (currentChar == '"') {
-                index = findStringEnd(payload, index);
-                if (index < 0) {
+
+        for (; index < endExclusive; index++) {
+            byte currentChar = buf.getByte(index);
+            if (currentChar == QUOTE_FLAG) {
+                int closeQuote = findStringEnd(buf, index + 1, endExclusive);
+                if (closeQuote < 0) {
+                    inString = true;
                     break;
                 }
+                index = closeQuote;
                 continue;
             }
             if (currentChar == JSON_START_FLAG) {
                 depth++;
                 continue;
             }
-            if (currentChar == JSON_END_FLAG && depth-- > 0 && depth == 0) {
-                lastCompleteIndexExclusive = skipLFCR(index, payload);
+            if (currentChar == JSON_END_FLAG && depth > 0 && --depth == 0) {
+                index = skipLFCR(buf, index, endExclusive);
+                lastCompleteEnd = index + 1;
             }
         }
-        if (lastCompleteIndexExclusive == 0) {
-            return new PayloadSplitResult("", payload);
-        }
-        return new PayloadSplitResult(payload.substring(0, lastCompleteIndexExclusive),
-                payload.substring(lastCompleteIndexExclusive));
+        return lastCompleteEnd;
     }
 
-    private int findStringEnd(String payload, int openingQuote) {
-        int quote = openingQuote;
-        while ((quote = payload.indexOf('"', quote + 1)) >= 0) {
+    private int findStringEnd(ByteBuf buf, int searchFrom, int endExclusive) {
+        int minIndex = buf.readerIndex();
+        int quote;
+        while ((quote = buf.indexOf(searchFrom, endExclusive, QUOTE_FLAG)) >= 0) {
             int beforeBackslashes = quote - 1;
-            while (beforeBackslashes > openingQuote && payload.charAt(beforeBackslashes) == '\\') {
+            while (beforeBackslashes >= minIndex && buf.getByte(beforeBackslashes) == ESCAPE_FLAG) {
                 beforeBackslashes--;
             }
             // An odd number of consecutive backslashes escapes this quote.
             if (((quote - beforeBackslashes - 1) & 1) == 0) {
                 return quote;
             }
+            searchFrom = quote + 1;
         }
         return -1;
     }
 
-    private int skipLFCR(int index, String payload) {
-        int completeEnd = index + 1;
-        while (completeEnd < payload.length()) {
-            char separator = payload.charAt(completeEnd);
+    private int skipLFCR(ByteBuf buf, int index, int endExclusive) {
+        while (index + 1 < endExclusive) {
+            byte separator = buf.getByte(index + 1);
             if (separator == LINE_FEED || separator == CARRIAGE_RETURN) {
-                completeEnd++;
+                index++;
             } else {
                 break;
             }
         }
-        return completeEnd;
+        return index;
     }
 
-    private record PayloadSplitResult(String completePayload, String remainingPayload) {
+    private void appendToPending(ByteBuf in, int srcIndex, int len) {
+        if (pendingBuf == Unpooled.EMPTY_BUFFER) {
+            pendingBuf = Unpooled.buffer(Math.max(DEFAULT_PENDING_CAPACITY, len));
+        }
+        pendingBuf.writeBytes(in, srcIndex, len);
+    }
+
+    private void resetState() {
+        pendingBuf = Unpooled.EMPTY_BUFFER;
+        depth = 0;
+        inString = false;
     }
 
 }

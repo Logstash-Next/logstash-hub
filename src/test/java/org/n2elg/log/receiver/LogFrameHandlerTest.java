@@ -396,6 +396,115 @@ class LogFrameHandlerTest {
                 () -> send(channel, event("Order accepted", "\n"))));
     }
 
+    @Test
+    void reassemblesMultiByteUtf8CharactersSplitAcrossPackets() {
+        EmbeddedChannel channel = channel();
+        String expected = event("订单支付成功 🎉 日本語テスト", "\n");
+        byte[] utf8 = expected.getBytes(StandardCharsets.UTF_8);
+
+        // Split right inside 3-byte CJK and 4-byte emoji UTF-8 sequences.
+        int firstSplit = expected.indexOf("订单") + 1;
+        int emojiByteOffset = expected.substring(0, expected.indexOf("🎉")).getBytes(StandardCharsets.UTF_8).length + 2;
+        assertTrue(firstSplit < emojiByteOffset && emojiByteOffset < utf8.length);
+        assertFalse(send(channel, utf8, 0, firstSplit));
+        assertFalse(send(channel, utf8, firstSplit, emojiByteOffset - firstSplit));
+        assertTrue(send(channel, utf8, emojiByteOffset, utf8.length - emojiByteOffset));
+
+        assertEquals(expected, channel.readInbound());
+        assertNull(channel.readInbound());
+    }
+
+    @Test
+    void handlesEscapedQuotesAndTrailingBackslashesSplitAcrossPackets() {
+        EmbeddedChannel channel = channel();
+        // Odd backslash before quote: \" is escaped and does not close the string.
+        String escapedQuoteEvent = "{\"message\":\"prefix \\\" } still inside\"}\n";
+        int splitAtEscapedQuote = escapedQuoteEvent.indexOf("\\\"") + 1;
+        assertFalse(send(channel, escapedQuoteEvent.substring(0, splitAtEscapedQuote)));
+        assertTrue(send(channel, escapedQuoteEvent.substring(splitAtEscapedQuote)));
+        assertEquals(escapedQuoteEvent, channel.readInbound());
+        assertNull(channel.readInbound());
+
+        // Even backslashes before quote: \\" closes the string, so } closes the JSON object.
+        String evenBackslashEvent = "{\"message\":\"path\\\\\"}\n";
+        int splitBeforeClosingQuote = evenBackslashEvent.indexOf("\\\\\"") + 2;
+        assertFalse(send(channel, evenBackslashEvent.substring(0, splitBeforeClosingQuote)));
+        assertTrue(send(channel, evenBackslashEvent.substring(splitBeforeClosingQuote)));
+        assertEquals(evenBackslashEvent, channel.readInbound());
+        assertNull(channel.readInbound());
+    }
+
+    @Test
+    void honorsNonZeroReaderIndexOnIncomingByteBuf() {
+        EmbeddedChannel channel = channel();
+        String first = event("Fast path non-zero readerIndex", "\n");
+        byte[] firstBytes = ("IGNORED_PREFIX" + first).getBytes(StandardCharsets.UTF_8);
+        ByteBuf firstBuf = Unpooled.buffer(firstBytes.length);
+        firstBuf.writeBytes(firstBytes);
+        firstBuf.readerIndex("IGNORED_PREFIX".length());
+        buffers.add(firstBuf);
+
+        assertTrue(channel.writeInbound(firstBuf));
+        assertEquals(first, channel.readInbound());
+        assertNull(channel.readInbound());
+
+        // Also verify non-zero readerIndex when appending to a pending partial packet.
+        String second = event("Pending path non-zero readerIndex", "\n");
+        int split = second.indexOf("non-zero");
+        assertFalse(send(channel, second.substring(0, split)));
+
+        byte[] tailBytes = ("SKIP_ME" + second.substring(split)).getBytes(StandardCharsets.UTF_8);
+        ByteBuf tailBuf = Unpooled.buffer(tailBytes.length);
+        tailBuf.writeBytes(tailBytes);
+        tailBuf.readerIndex("SKIP_ME".length());
+        buffers.add(tailBuf);
+
+        assertTrue(channel.writeInbound(tailBuf));
+        assertEquals(second, channel.readInbound());
+        assertNull(channel.readInbound());
+    }
+
+    @Test
+    void compactsPendingBufferWhenWritableSpaceExhaustedAndShrinksAfterLargeFrame() {
+        EmbeddedChannel channel = channel();
+        // Keep a non-zero readerIndex inside pendingBuf, then push a >64KB payload to force compaction and shrinking.
+        String first = "{\"id\":1}\n";
+        String largeMessage = "x".repeat(70 * 1024);
+        String second = event(largeMessage, "\n");
+        int firstSplit = first.length() - 2;
+        int secondPrefixLen = 200;
+
+        assertFalse(send(channel, first.substring(0, firstSplit)));
+        assertTrue(send(channel, first.substring(firstSplit) + second.substring(0, secondPrefixLen)));
+        assertEquals(first, channel.readInbound());
+        assertNull(channel.readInbound());
+
+        // Now pendingBuf has readerIndex > 0; sending the remaining >64KB tail triggers discardReadBytes() compaction.
+        assertTrue(send(channel, second.substring(secondPrefixLen)));
+        assertEquals(second, channel.readInbound());
+        assertNull(channel.readInbound());
+
+        // Verify subsequent normal frames work cleanly after buffer shrink/reset.
+        String third = event("Post-shrink event", "\n");
+        assertTrue(send(channel, third));
+        assertEquals(third, channel.readInbound());
+        assertNull(channel.readInbound());
+    }
+
+    @Test
+    void resetsPendingStateOnChannelInactive() {
+        EmbeddedChannel channel = channel();
+        assertFalse(send(channel, "{\"message\":\"unterminated"));
+        channel.pipeline().fireChannelInactive();
+        assertNull(channel.readInbound());
+
+        // After reset, a fresh complete frame on the pipeline is parsed cleanly from depth 0.
+        String fresh = event("Fresh after inactive", "\n");
+        assertTrue(send(channel, fresh));
+        assertEquals(fresh, channel.readInbound());
+        assertNull(channel.readInbound());
+    }
+
     // Representative default LogstashEncoder fields; optional providers/MDC add
     // fields at the root.
     // https://github.com/logfellow/logstash-logback-encoder#standard-fields
