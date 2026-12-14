@@ -29,31 +29,17 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
     private boolean inString = false;
 
     /**
-     * This decoder is to resolve the problem of TCP sticky packet or half packet
-     * which may cause by Nagle's algorithm (used as default in TCP layer) or
-     * Sliding Window or TCP Congestion Control
+     * This decoder is to resolve the problem of TCP sticky packet or half packet which may cause by Nagle's algorithm (used as default in TCP layer) or Sliding Window or TCP Congestion Control
      * 
-     * Nagle's Algorithm:
-     * is a means of improving the efficiency of TCP/IP networks
-     * by reducing the number of packets that need to be sent over the network. It
-     * was defined by John Nagle while working for Ford Aerospace. It was published
-     * in 1984 as a Request for Comments (RFC) with title Congestion Control in
-     * IP/TCP Internetworks in RFC 896.
+     * Nagle's Algorithm: is a means of improving the efficiency of TCP/IP networks by reducing the number of packets that need to be sent over the network. It was defined by John Nagle while working for Ford Aerospace. It was published in
+     * 1984 as a Request for Comments (RFC) with title Congestion Control in IP/TCP Internetworks in RFC 896.
      * 
-     * The RFC describes what Nagle calls the "small-packet problem", where an
-     * application repeatedly emits data in small chunks, frequently only 1 byte in
-     * size. Since TCP packets have a 40-byte header (20 bytes for TCP, 20 bytes for
-     * IPv4), this results in a 41-byte packet for 1 byte of useful information, a
-     * huge overhead. This situation often occurs in Telnet sessions, where most
-     * keypresses generate a single byte of data that is transmitted immediately.
-     * Worse, over slow links, many such packets can be in transit at the same time,
-     * potentially leading to congestion collapse.
+     * The RFC describes what Nagle calls the "small-packet problem", where an application repeatedly emits data in small chunks, frequently only 1 byte in size. Since TCP packets have a 40-byte header (20 bytes for TCP, 20 bytes for IPv4),
+     * this results in a 41-byte packet for 1 byte of useful information, a huge overhead. This situation often occurs in Telnet sessions, where most keypresses generate a single byte of data that is transmitted immediately. Worse, over
+     * slow links, many such packets can be in transit at the same time, potentially leading to congestion collapse.
      * 
-     * Nagle's algorithm works by combining a number of small outgoing messages and
-     * sending them all at once. Specifically, as long as there is a sent packet for
-     * which the sender has received no acknowledgment, the sender should keep
-     * buffering its output until it has a full packet's worth of output, thus
-     * allowing output to be sent all at once.
+     * Nagle's algorithm works by combining a number of small outgoing messages and sending them all at once. Specifically, as long as there is a sent packet for which the sender has received no acknowledgment, the sender should keep
+     * buffering its output until it has a full packet's worth of output, thus allowing output to be sent all at once.
      */
 
     public LogFrameHandler(FreeMsgAsyncExecutor freeMsgAsyncExecutor) {
@@ -117,15 +103,12 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
         int oldWriterIndex = pendingBuf.writerIndex();
         appendToPending(in, readerIndex, incomingLen);
         int newWriterIndex = pendingBuf.writerIndex();
-
         int lastCompleteEnd = splitComplete(pendingBuf, oldWriterIndex, newWriterIndex);
         if (lastCompleteEnd == 0) {
             return;
         }
-
         int currentReaderIndex = pendingBuf.readerIndex();
-        String completePayload = pendingBuf.toString(
-                currentReaderIndex, lastCompleteEnd - currentReaderIndex, CharsetUtil.UTF_8);
+        String completePayload = pendingBuf.toString(currentReaderIndex, lastCompleteEnd - currentReaderIndex, CharsetUtil.UTF_8);
         pendingBuf.readerIndex(lastCompleteEnd);
         if (pendingBuf.readableBytes() == 0) {
             pendingBuf.clear();
@@ -138,15 +121,12 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
 
     private void printIncomingMessages(ChannelId channelId, ByteBuf in, int readerIndex, int length) {
         if (log.isDebugEnabled()) {
-            log.debug("Message Received in channel {}: {}", channelId,
-                    in.toString(readerIndex, length, CharsetUtil.UTF_8));
+            log.debug("Message Received in channel {}: {}", channelId, in.toString(readerIndex, length, CharsetUtil.UTF_8));
         }
     }
 
     /*
-     * Frame objects without parsing JSON values. Skip quoted strings using
-     * indexOf instead of checking every character for braces and escapes.
-     * The retained partial payload is rescanned on the next read.
+     * Frame objects without parsing JSON values. Skip quoted strings using indexOf instead of checking every character for braces and escapes. The retained partial payload is rescanned on the next read.
      */
 
     private int splitComplete(ByteBuf buf, int startInclusive, int endExclusive) {
@@ -162,7 +142,6 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
             inString = false;
             index = closeQuote + 1;
         }
-
         for (; index < endExclusive; index++) {
             byte currentChar = buf.getByte(index);
             if (currentChar == QUOTE_FLAG) {
@@ -227,5 +206,4 @@ public class LogFrameHandler extends ChannelInboundHandlerAdapter {
         depth = 0;
         inString = false;
     }
-
 }
