@@ -14,8 +14,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.n2elg.log.MsgDispatcher;
 
-import io.netty.channel.ChannelId;
-
 class ConsolidationLogDispatcherTest {
 
     @ParameterizedTest
@@ -37,6 +35,7 @@ class ConsolidationLogDispatcherTest {
         List<String> writers = dispatch(DispatcherStrategy.HASH, 0, 1, 2, -1, Integer.MIN_VALUE, -1);
 
         assertEquals(3, new HashSet<>(writers.subList(0, 3)).size());
+        assertEquals(writers.get(0), writers.get(4));
         assertEquals(writers.get(3), writers.get(5));
     }
 
@@ -50,7 +49,7 @@ class ConsolidationLogDispatcherTest {
             MsgDispatcher dispatcher = new ConsolidationLogDispatcher(3, 16, strategy);
             try {
                 for (int i = 0; i < hashes.length; i++) {
-                    dispatcher.transfer("{\"transactionId\":\"" + i + "\"}", new TestChannelId(hashes[i]));
+                    dispatcher.transfer("{\"transactionId\":\"" + i + "\"}", hashes[i]);
                 }
             } finally {
                 dispatcher.shutdown();
@@ -66,23 +65,6 @@ class ConsolidationLogDispatcherTest {
             List<Integer> ids = IntStream.range(0, hashes.length).boxed().toList();
             assertEquals(new HashSet<>(ids), writers.keySet());
             return ids.stream().map(writers::get).toList();
-        }
-    }
-
-    private record TestChannelId(int id) implements ChannelId {
-        @Override
-        public String asShortText() {
-            return Integer.toString(id);
-        }
-
-        @Override
-        public String asLongText() {
-            return asShortText();
-        }
-
-        @Override
-        public int compareTo(ChannelId other) {
-            return asLongText().compareTo(other.asLongText());
         }
     }
 }

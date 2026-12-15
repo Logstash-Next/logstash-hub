@@ -10,7 +10,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.n2elg.log.MsgDispatcher;
 
-import io.netty.channel.ChannelId;
 import io.netty.channel.DefaultChannelId;
 import io.netty.channel.embedded.EmbeddedChannel;
 
@@ -38,7 +37,7 @@ class LogMsgDispatcherHandlerTest {
             assertFalse(channel.writeInbound(batch));
             sse.assertNext(batch);
             sse.assertNoMoreEvents();
-            assertEquals(List.of(new Delivery(batch, channel.id())), disk.deliveries);
+            assertEquals(List.of(new Delivery(batch, channel.id().hashCode())), disk.deliveries);
         } finally {
             channel.finishAndReleaseAll();
         }
@@ -48,11 +47,11 @@ class LogMsgDispatcherHandlerTest {
     void acceptsLaterMessagesAfterADispatcherFailure() throws InterruptedException {
         RecordingDispatcher disk = new RecordingDispatcher() {
             @Override
-            public void transfer(String message, ChannelId channelId) {
+            public void transfer(String message, int channelHash) {
                 if (message.equals(ORDER_ACCEPTED)) {
                     throw new IllegalStateException("writer unavailable");
                 }
-                super.transfer(message, channelId);
+                super.transfer(message, channelHash);
             }
         };
         EmbeddedChannel channel = new EmbeddedChannel(new LogMsgDispatcherHandler(disk));
@@ -63,38 +62,45 @@ class LogMsgDispatcherHandlerTest {
             sse.assertNext(ORDER_ACCEPTED);
             sse.assertNext(ORDER_SHIPPED);
             sse.assertNoMoreEvents();
-            assertEquals(List.of(new Delivery(ORDER_SHIPPED, channel.id())), disk.deliveries);
+            assertEquals(List.of(new Delivery(ORDER_SHIPPED, channel.id().hashCode())), disk.deliveries);
         } finally {
             channel.finishAndReleaseAll();
         }
     }
 
     @Test
-    void retainsTheOriginatingChannelIdAcrossInterleavedConnections() {
+    void sequencesSseEventsAndPreservesDiskRoutingAcrossInterleavedConnections() throws InterruptedException {
         RecordingDispatcher disk = new RecordingDispatcher();
         EmbeddedChannel first = new EmbeddedChannel(DefaultChannelId.newInstance(), new LogMsgDispatcherHandler(disk));
         EmbeddedChannel second = new EmbeddedChannel(DefaultChannelId.newInstance(), new LogMsgDispatcherHandler(disk));
-        try {
+        try (var sse = new SseSubscriber()) {
             first.writeInbound(ORDER_ACCEPTED);
             second.writeInbound(ORDER_ACCEPTED);
             first.writeInbound(ORDER_SHIPPED);
-            assertEquals(List.of(new Delivery(ORDER_ACCEPTED, first.id()), new Delivery(ORDER_ACCEPTED, second.id()),
-                    new Delivery(ORDER_SHIPPED, first.id())), disk.deliveries);
+
+            int firstId = sse.assertNext(ORDER_ACCEPTED);
+            assertEquals(firstId + 1, sse.assertNext(ORDER_ACCEPTED));
+            assertEquals(firstId + 2, sse.assertNext(ORDER_SHIPPED));
+            sse.assertNoMoreEvents();
+            assertEquals(List.of(
+                    new Delivery(ORDER_ACCEPTED, first.id().hashCode()),
+                    new Delivery(ORDER_ACCEPTED, second.id().hashCode()),
+                    new Delivery(ORDER_SHIPPED, first.id().hashCode())), disk.deliveries);
         } finally {
             first.finishAndReleaseAll();
             second.finishAndReleaseAll();
         }
     }
 
-    private record Delivery(String message, ChannelId channelId) {
+    private record Delivery(String message, int channelHash) {
     }
 
     private static class RecordingDispatcher implements MsgDispatcher {
         final List<Delivery> deliveries = new ArrayList<>();
 
         @Override
-        public void transfer(String message, ChannelId channelId) {
-            deliveries.add(new Delivery(message, channelId));
+        public void transfer(String message, int channelHash) {
+            deliveries.add(new Delivery(message, channelHash));
         }
 
         @Override

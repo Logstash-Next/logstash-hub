@@ -20,7 +20,7 @@ Project-wide line coverage must be at least 80%. Open `target/site/jacoco/index.
 ## Run
 
 ```bash
-java -jar target/logstash-hub-1.0-SNAPSHOT.jar
+java -jar --enable-native-access=io.netty.common target/logstash-hub-1.0-SNAPSHOT.jar
 ```
 
 The JAR manifest main class is `org.n2elg.log.LogstashHub`.

@@ -12,6 +12,7 @@ public class LogMsgDispatcherHandler extends ChannelInboundHandlerAdapter {
 
     private final MsgDispatcher sseDispatcher;
     private final MsgDispatcher consolDispatcher;
+    private static Integer eventId = Integer.valueOf(0);
 
     public LogMsgDispatcherHandler(MsgDispatcher consolDispatcher) {
         this.sseDispatcher = SseStreamPublisher.getInstance();
@@ -23,8 +24,8 @@ public class LogMsgDispatcherHandler extends ChannelInboundHandlerAdapter {
         String logMsg = (String) msg;
         log.debug("Log message {} would be sent to destination", logMsg);
         try {
-            sseDispatcher.transfer(logMsg, ctx.channel().id());
-            consolDispatcher.transfer(logMsg, ctx.channel().id());
+            sseDispatcher.transfer(logMsg, (++eventId & Integer.MAX_VALUE));
+            consolDispatcher.transfer(logMsg, ctx.channel().id().hashCode());
         } catch (Exception e) {
             log.error("Unknown exception happen", e);
         }

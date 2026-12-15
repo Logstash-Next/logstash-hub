@@ -7,7 +7,6 @@ import org.n2elg.log.MsgDispatcher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import io.netty.channel.ChannelId;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -32,12 +31,12 @@ public class ConsolidationLogDispatcher implements MsgDispatcher {
 
     @Override
     @SuppressWarnings("java:S3078")
-    public void transfer(String message, ChannelId channelId) {
+    public void transfer(String message, int id) {
         int writerIndex = 0;
         switch (strategy) {
             case HASH:
                 // Avoid negative integer
-                writerIndex = (channelId.hashCode() & Integer.MAX_VALUE) % transmitters.length;
+                writerIndex = (id & Integer.MAX_VALUE) % transmitters.length;
                 break;
             case RANDOM:
                 writerIndex = r.nextInt(transmitters.length);

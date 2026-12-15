@@ -1,7 +1,5 @@
 package org.n2elg.log;
 
-import io.netty.channel.ChannelId;
-
 public interface MsgDispatcher {
 
     /**
@@ -9,7 +7,7 @@ public interface MsgDispatcher {
      * 
      * 
      */
-    void transfer(String message, ChannelId channelId);
+    void transfer(String message, int id);
 
     void shutdown();
 }

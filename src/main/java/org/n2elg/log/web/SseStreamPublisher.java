@@ -15,7 +15,6 @@ import org.n2elg.log.MsgDispatcher;
 
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelId;
 import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.group.DefaultChannelGroup;
 import io.netty.handler.codec.http.DefaultHttpContent;
@@ -28,8 +27,9 @@ import lombok.extern.slf4j.Slf4j;
 public class SseStreamPublisher implements MsgDispatcher {
     private static final long HEARTBEAT_INTERVAL_MILLIS = 15000L;
     private static final String HEARTBEAT_COMMENT = ": heartbeat\n\n";
-    private static final String CONNECTED_EVENT = "event: connected\ndata:ok\n\n";
+    private static final String CONNECTED_EVENT = "event: connected\ndata: ok\n\n";
     private static final String SSE_EVENT_END = "\n\n";
+    private static final String SSE_LINE_END = "\n";
     private static final Object LOCK = new Object();
 
     private static volatile SseStreamPublisher instance;
@@ -66,8 +66,8 @@ public class SseStreamPublisher implements MsgDispatcher {
         response.headers().set("X-Accel-Buffering", "no");
         response.headers().set(TRANSFER_ENCODING, CHUNKED);
         ctx.writeAndFlush(response);
-        ctx.writeAndFlush(new DefaultHttpContent(Unpooled.wrappedBuffer(("retry: " + HEARTBEAT_INTERVAL_MILLIS + "\n\n").getBytes(CharsetUtil.UTF_8))));
-        ctx.writeAndFlush(new DefaultHttpContent(Unpooled.wrappedBuffer(CONNECTED_EVENT.getBytes(CharsetUtil.UTF_8))));
+        ctx.writeAndFlush(new DefaultHttpContent(Unpooled.copiedBuffer(("retry: " + HEARTBEAT_INTERVAL_MILLIS + "\n\n").getBytes(CharsetUtil.UTF_8))));
+        ctx.writeAndFlush(new DefaultHttpContent(Unpooled.copiedBuffer(CONNECTED_EVENT.getBytes(CharsetUtil.UTF_8))));
         this.channels.add(ctx.channel());
         lastMessageTimestampMillis.set(System.currentTimeMillis());
         log.info("SSE Client connected: {}", ctx.channel().id().asShortText());
@@ -84,12 +84,15 @@ public class SseStreamPublisher implements MsgDispatcher {
      * 
      */
     @Override
-    public void transfer(String message, ChannelId channelId) {
+    public void transfer(String message, int id) {
         if (channels.isEmpty() || message == null || message.isBlank()) {
             return;
         }
-        String payload = "data: " + message + SSE_EVENT_END;
-        channels.writeAndFlush(new DefaultHttpContent(Unpooled.wrappedBuffer(payload.getBytes(CharsetUtil.UTF_8))));
+        StringBuilder payload = new StringBuilder();
+        payload.append("id: ").append(id).append(SSE_LINE_END);
+        payload.append("event: logevent").append(SSE_LINE_END);
+        payload.append("data: ").append(message).append(SSE_EVENT_END);
+        channels.writeAndFlush(new DefaultHttpContent(Unpooled.wrappedBuffer(payload.toString().getBytes(CharsetUtil.UTF_8))));
         lastMessageTimestampMillis.set(System.currentTimeMillis());
     }
 
