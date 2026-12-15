@@ -13,7 +13,7 @@ public class DefaultAuthenticationChecker implements AuthenticaionChecker {
     }
 
     @Override
-    public boolean isPermitted() {
+    public boolean isPermitted(String auth) {
         return true;
     }
 }

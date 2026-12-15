@@ -15,7 +15,7 @@ public class LDAPAuthenticationChecker implements AuthenticaionChecker {
     }
 
     @Override
-    public boolean isPermitted() {
+    public boolean isPermitted(String auth) {
         // TODO Auto-generated method stub
         throw new UnsupportedOperationException("Unimplemented method 'isPermitted'");
     }

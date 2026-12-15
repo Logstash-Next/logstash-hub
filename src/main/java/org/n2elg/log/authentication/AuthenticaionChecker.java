@@ -6,5 +6,5 @@ public interface AuthenticaionChecker {
 
     public boolean isExpired();
 
-    public boolean isPermitted();
+    public boolean isPermitted(String auth);
 }
