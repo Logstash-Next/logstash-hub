@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.n2elg.log.MsgDispatcher;
 
 import io.netty.channel.ChannelId;
+import io.netty.channel.DefaultChannelId;
 import io.netty.channel.embedded.EmbeddedChannel;
 
 class LogMsgDispatcherHandlerTest {
@@ -29,24 +30,22 @@ class LogMsgDispatcherHandlerTest {
             """;
 
     @Test
-    void sendsTheUnmodifiedBatchAndChannelIdToBothDestinations() {
-        RecordingDispatcher sse = new RecordingDispatcher();
+    void sendsTheUnmodifiedBatchToSseAndDisk() throws InterruptedException {
         RecordingDispatcher disk = new RecordingDispatcher();
-        EmbeddedChannel channel = new EmbeddedChannel(new LogMsgDispatcherHandler(sse, disk));
+        EmbeddedChannel channel = new EmbeddedChannel(new LogMsgDispatcherHandler(disk));
         String batch = ORDER_ACCEPTED + ORDER_SHIPPED;
-        try {
+        try (var sse = new SseSubscriber()) {
             assertFalse(channel.writeInbound(batch));
-            List<Delivery> expected = List.of(new Delivery(batch, channel.id()));
-            assertEquals(expected, sse.deliveries);
-            assertEquals(expected, disk.deliveries);
+            sse.assertNext(batch);
+            sse.assertNoMoreEvents();
+            assertEquals(List.of(new Delivery(batch, channel.id())), disk.deliveries);
         } finally {
             channel.finishAndReleaseAll();
         }
     }
 
     @Test
-    void acceptsLaterMessagesAfterADispatcherFailure() {
-        RecordingDispatcher sse = new RecordingDispatcher();
+    void acceptsLaterMessagesAfterADispatcherFailure() throws InterruptedException {
         RecordingDispatcher disk = new RecordingDispatcher() {
             @Override
             public void transfer(String message, ChannelId channelId) {
@@ -56,16 +55,34 @@ class LogMsgDispatcherHandlerTest {
                 super.transfer(message, channelId);
             }
         };
-        EmbeddedChannel channel = new EmbeddedChannel(new LogMsgDispatcherHandler(sse, disk));
-        try {
+        EmbeddedChannel channel = new EmbeddedChannel(new LogMsgDispatcherHandler(disk));
+        try (var sse = new SseSubscriber()) {
             assertFalse(channel.writeInbound(ORDER_ACCEPTED));
             assertTrue(channel.isActive());
             assertFalse(channel.writeInbound(ORDER_SHIPPED));
-            assertEquals(List.of(new Delivery(ORDER_ACCEPTED, channel.id()), new Delivery(ORDER_SHIPPED, channel.id())),
-                    sse.deliveries);
+            sse.assertNext(ORDER_ACCEPTED);
+            sse.assertNext(ORDER_SHIPPED);
+            sse.assertNoMoreEvents();
             assertEquals(List.of(new Delivery(ORDER_SHIPPED, channel.id())), disk.deliveries);
         } finally {
             channel.finishAndReleaseAll();
+        }
+    }
+
+    @Test
+    void retainsTheOriginatingChannelIdAcrossInterleavedConnections() {
+        RecordingDispatcher disk = new RecordingDispatcher();
+        EmbeddedChannel first = new EmbeddedChannel(DefaultChannelId.newInstance(), new LogMsgDispatcherHandler(disk));
+        EmbeddedChannel second = new EmbeddedChannel(DefaultChannelId.newInstance(), new LogMsgDispatcherHandler(disk));
+        try {
+            first.writeInbound(ORDER_ACCEPTED);
+            second.writeInbound(ORDER_ACCEPTED);
+            first.writeInbound(ORDER_SHIPPED);
+            assertEquals(List.of(new Delivery(ORDER_ACCEPTED, first.id()), new Delivery(ORDER_ACCEPTED, second.id()),
+                    new Delivery(ORDER_SHIPPED, first.id())), disk.deliveries);
+        } finally {
+            first.finishAndReleaseAll();
+            second.finishAndReleaseAll();
         }
     }
 

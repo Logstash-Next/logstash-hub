@@ -1,6 +1,7 @@
 package org.n2elg.log.receiver;
 
 import org.n2elg.log.MsgDispatcher;
+import org.n2elg.log.web.SseStreamPublisher;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -12,8 +13,8 @@ public class LogMsgDispatcherHandler extends ChannelInboundHandlerAdapter {
     private final MsgDispatcher sseDispatcher;
     private final MsgDispatcher consolDispatcher;
 
-    public LogMsgDispatcherHandler(MsgDispatcher sseDispatcher, MsgDispatcher consolDispatcher) {
-        this.sseDispatcher = sseDispatcher;
+    public LogMsgDispatcherHandler(MsgDispatcher consolDispatcher) {
+        this.sseDispatcher = SseStreamPublisher.getInstance();
         this.consolDispatcher = consolDispatcher;
     }
 
