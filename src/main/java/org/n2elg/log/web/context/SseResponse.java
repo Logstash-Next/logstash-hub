@@ -1,4 +1,4 @@
-package org.n2elg.log.web;
+package org.n2elg.log.web.context;
 
 import java.util.Objects;
 

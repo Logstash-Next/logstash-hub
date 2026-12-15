@@ -5,11 +5,13 @@ import java.net.URISyntaxException;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.util.Strings;
+import org.n2elg.log.authentication.AuthenticaionChecker;
+import org.n2elg.log.authentication.DefaultAuthenticationChecker;
 import org.n2elg.log.configuration.ConfigurationLoader;
 import org.n2elg.log.configuration.LogstashHubDelegatedConfiguration;
 import org.n2elg.log.receiver.LogReceiverEntry;
 import org.n2elg.log.web.LogStashWebServer;
-import org.n2elg.log.web.PooledSseLogDispatcher;
+import org.n2elg.log.web.SseStreamPublisher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -29,9 +31,10 @@ public class LogstashHub {
         System.setProperty("COM_COUNT_PER_H", String.valueOf(config.getLog().getMaxCountOfCompressedPerHour()));
         Logger logger = LoggerFactory.getLogger(LogstashHub.class);
         logger.info("Load environment profile - {} ", envProfile);
-        MsgDispatcher sseLogDispatcher = new PooledSseLogDispatcher();
+        MsgDispatcher sseLogDispatcher = SseStreamPublisher.getInstance();
         EntryPoint logReceiverEntry = new LogReceiverEntry(config.getReceiver(), sseLogDispatcher);
-        EntryPoint sseEntryPoint = new LogStashWebServer();
+        AuthenticaionChecker checker = new DefaultAuthenticationChecker();
+        EntryPoint sseEntryPoint = new LogStashWebServer(config.getSseServer(), checker);
         gracefulShutdown(sseEntryPoint, logReceiverEntry);
         logReceiverEntry.start();
         sseEntryPoint.start();
