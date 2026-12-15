@@ -111,15 +111,16 @@ class NettyWebHandlerTest {
         assertTrue(HttpUtil.isTransferEncodingChunked(response));
         assertTrue(HttpUtil.isKeepAlive(response));
         assertTrue(readFrame().matches("retry: [0-9]+\\n\\n"));
-        assertEquals("event: connected\ndata:ok\n\n", readFrame());
+        assertEquals("event: connected\ndata: ok\n\n", readFrame());
 
         SseStreamPublisher publisher = SseStreamPublisher.getInstance();
-        publisher.transfer(" ", channel.id());
-        publisher.transfer("first", channel.id());
-        assertEquals("data: first\n\n", readFrame());
+        publisher.transfer(" ", 41);
+        assertNull(channel.readOutbound());
+        publisher.transfer("first", 42);
+        assertEquals("id: 42\nevent: logevent\ndata: first\n\n", readFrame());
         assertTrue(channel.isActive());
         channel.close();
-        publisher.transfer("later", channel.id());
+        publisher.transfer("later", 43);
         assertNull(channel.readOutbound());
     }
 

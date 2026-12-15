@@ -16,7 +16,6 @@ import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
 import io.netty.channel.socket.SocketChannel;
-import io.netty.handler.codec.http.HttpClientCodec;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
@@ -59,7 +58,6 @@ public class LogStashWebServer implements EntryPoint {
                     protected void initChannel(SocketChannel ch) throws Exception {
                         ch.pipeline()
                             .addLast(new HttpServerCodec())
-                            .addLast(new HttpClientCodec())
                             .addLast(new HttpObjectAggregator(8 * 1024 * 1024))
                             .addLast(new ChunkedWriteHandler())
                             .addLast(webHandler);
