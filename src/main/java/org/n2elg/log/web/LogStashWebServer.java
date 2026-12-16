@@ -1,6 +1,7 @@
 package org.n2elg.log.web;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.URISyntaxException;
 
 import org.n2elg.log.EntryPoint;
@@ -64,8 +65,12 @@ public class LogStashWebServer implements EntryPoint {
                     }
                 });
         serverChannel = bootstrap.bind(port).sync().channel();
-        log.info("Start log receiver with port: {}, ioThread:{}, io type:{}", this.port, NettyRuntime.availableProcessors(),
+        log.info("Start log receiver with port: {}, ioThread:{}, io type:{}", boundPort(), NettyRuntime.availableProcessors(),
                 (useIOUring ? "IOUring" : useEpoll ? "Epoll" : useKequeue ? "Keque" : "Nio"));
+    }
+
+    int boundPort() {
+        return ((InetSocketAddress) serverChannel.localAddress()).getPort();
     }
 
     @Override
