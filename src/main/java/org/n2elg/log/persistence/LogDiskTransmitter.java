@@ -34,13 +34,7 @@ public class LogDiskTransmitter implements LogTransmitter, Runnable {
     public LogDiskTransmitter(Logger logWriter, int maxConcurrentLog, int index) {
         ObjectMapper mapper = JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-                .addModule(new BlackbirdModule() {
-                    @Override
-                    protected Function<Class<?>, MethodHandles.Lookup> findLookup() {
-                        var lookup = MethodHandles.lookup();
-                        return type -> type == LogstashLogEvent.class ? lookup : null;
-                    }
-                })
+                .addModule(new BlackbirdModule())
                 .build();
         this.jsonReader = mapper.readerFor(new TypeReference<LogstashLogEvent>() {
         });
