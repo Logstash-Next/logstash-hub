@@ -1,4 +1,4 @@
-package org.n2elg.log.web;
+package org.n2elg.log.web.common;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -14,8 +14,8 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.n2elg.log.authentication.AuthenticaionChecker;
-import org.n2elg.log.web.common.BasicHttpController;
 import org.n2elg.log.web.handlers.LogStreamHandler;
+import org.n2elg.log.web.sse.SseStreamPublisher;
 
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelHandler;
@@ -33,13 +33,13 @@ import io.netty.util.CharsetUtil;
 @Slf4j
 @ChannelHandler.Sharable
 
-public class NettyWebHandler extends SimpleChannelInboundHandler<FullHttpRequest>{
+public class NettyWebContainer extends SimpleChannelInboundHandler<FullHttpRequest>{
 
     private final SseStreamPublisher publisher;
     private final Map<HttpMethod, Map<String, BasicHttpController>> methodControllerMap = new ConcurrentHashMap<>();
     private final AuthenticaionChecker checker;
 
-    public NettyWebHandler(AuthenticaionChecker checker) {
+    public NettyWebContainer(AuthenticaionChecker checker) {
         this.checker = checker;
         publisher = SseStreamPublisher.getInstance();
     }

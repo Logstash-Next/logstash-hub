@@ -7,6 +7,8 @@ import java.net.URISyntaxException;
 import org.n2elg.log.EntryPoint;
 import org.n2elg.log.authentication.AuthenticaionChecker;
 import org.n2elg.log.configuration.SSEConfiguration;
+import org.n2elg.log.web.common.SimpleAuthenticationInterceptor;
+import org.n2elg.log.web.common.NettyWebContainer;
 import org.n2elg.log.web.handlers.AuthenticationHandler;
 import org.n2elg.log.web.handlers.LogStreamHandler;
 
@@ -30,14 +32,14 @@ public class LogStashWebServer implements EntryPoint {
     private final int port;
     private final EventLoopGroup bossGroup;
     private final EventLoopGroup workerGroup;
-    private final NettyWebHandler webHandler;
+    private final NettyWebContainer webHandler;
     private Channel serverChannel;
 
     public LogStashWebServer(SSEConfiguration config, AuthenticaionChecker checker) {
         this.port = config.getPort();
         this.bossGroup = new MultiThreadIoEventLoopGroup(2, getHandlerFactory());
         this.workerGroup = new MultiThreadIoEventLoopGroup(Math.min(2, NettyRuntime.availableProcessors() * 2), getHandlerFactory());
-        this.webHandler = new NettyWebHandler(checker);
+        this.webHandler = new NettyWebContainer(checker);
     }
 
     @Override
@@ -61,6 +63,7 @@ public class LogStashWebServer implements EntryPoint {
                             .addLast(new HttpServerCodec())
                             .addLast(new HttpObjectAggregator(8 * 1024 * 1024))
                             .addLast(new ChunkedWriteHandler())
+                            .addLast(new SimpleAuthenticationInterceptor())
                             .addLast(webHandler);
                     }
                 });

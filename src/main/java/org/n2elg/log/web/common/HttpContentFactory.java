@@ -1,13 +1,14 @@
 package org.n2elg.log.web.common;
 
+
+
 import static io.netty.handler.codec.http.HttpHeaderNames.CONTENT_LENGTH;
 import static io.netty.handler.codec.http.HttpHeaderNames.CONTENT_TYPE;
+import static io.netty.handler.codec.http.HttpResponseStatus.BAD_REQUEST;
+import static io.netty.handler.codec.http.HttpResponseStatus.METHOD_NOT_ALLOWED;
+import static io.netty.handler.codec.http.HttpResponseStatus.NOT_FOUND;
 import static io.netty.handler.codec.http.HttpVersion.HTTP_1_1;
 import static io.netty.handler.codec.http.HttpResponseStatus.OK;
-
-import java.util.Objects;
-
-import org.apache.logging.log4j.util.Strings;
 
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -17,15 +18,11 @@ import io.netty.handler.codec.http.FullHttpResponse;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.util.CharsetUtil;
+import java.util.Objects;
 
-public interface HttpContentController {
-    String BASIC_AUTH_PREFIX = "Basic";
+public interface HttpContentFactory {
 
-    default boolean isNullAuth(String auth) {
-        return Strings.isBlank(auth) || !auth.startsWith(BASIC_AUTH_PREFIX);
-    }
-
-    default FullHttpResponse getResponse(HttpResponseStatus status, String body, HttpHeaders headers) {
+    default FullHttpResponse getResponse(HttpResponseStatus status, HttpHeaders headers, String body) {
         ByteBuf bodyBytes;
         if (Objects.isNull(headers)) {
             headers = new DefaultHttpHeaders();
@@ -49,7 +46,16 @@ public interface HttpContentController {
         return response;
     }
 
+    default FullHttpResponse getResponse(HttpResponseStatus status, HttpHeaders headers) {
+        return getResponse(status, headers, null);
+    }
+
+    default FullHttpResponse getResponse(HttpResponseStatus status) {
+        return getResponse(status, null, null);
+    }
+
     default FullHttpResponse okResponse() {
         return getResponse(null, null, null);
     }
+    
 }
