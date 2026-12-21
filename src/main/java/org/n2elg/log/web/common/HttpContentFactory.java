@@ -22,7 +22,7 @@ import java.util.Objects;
 
 public interface HttpContentFactory {
 
-    default FullHttpResponse getResponse(HttpResponseStatus status, String body, HttpHeaders headers) {
+    default FullHttpResponse getResponse(HttpResponseStatus status, HttpHeaders headers, String body) {
         ByteBuf bodyBytes;
         if (Objects.isNull(headers)) {
             headers = new DefaultHttpHeaders();
@@ -44,6 +44,14 @@ public interface HttpContentFactory {
         FullHttpResponse response = new DefaultFullHttpResponse(HTTP_1_1, status, bodyBytes);
         response.headers().set(headers);
         return response;
+    }
+
+    default FullHttpResponse getResponse(HttpResponseStatus status, HttpHeaders headers) {
+        return getResponse(status, headers, null);
+    }
+
+    default FullHttpResponse getResponse(HttpResponseStatus status) {
+        return getResponse(status, null, null);
     }
 
     default FullHttpResponse okResponse() {
