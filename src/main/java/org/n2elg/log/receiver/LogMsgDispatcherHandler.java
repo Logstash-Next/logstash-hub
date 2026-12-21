@@ -1,7 +1,7 @@
 package org.n2elg.log.receiver;
 
 import org.n2elg.log.MsgDispatcher;
-import org.n2elg.log.web.SseStreamPublisher;
+import org.n2elg.log.web.sse.SseStreamPublisher;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;

@@ -22,7 +22,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.n2elg.log.authentication.DefaultAuthenticationChecker;
 import org.n2elg.log.web.common.HttpContentController;
+import org.n2elg.log.web.common.NettyWebContainer;
 import org.n2elg.log.web.handlers.LogStreamHandler;
+import org.n2elg.log.web.sse.SseStreamPublisher;
 
 import io.netty.channel.DefaultChannelId;
 import io.netty.channel.embedded.EmbeddedChannel;
@@ -37,7 +39,7 @@ import io.netty.handler.codec.http.HttpUtil;
 class NettyWebHandlerTest {
 
     private final HttpContentController responses = new HttpContentController() {};
-    private final NettyWebHandler handler = new NettyWebHandler(new DefaultAuthenticationChecker() {
+    private final NettyWebContainer handler = new NettyWebContainer(new DefaultAuthenticationChecker() {
         @Override
         public boolean isEnabled() {
             return false;
@@ -81,7 +83,7 @@ class NettyWebHandlerTest {
 
     @Test
     void rejectsExpiredCredentialsBeforeInvokingTheController() {
-        NettyWebHandler secured = new NettyWebHandler(new DefaultAuthenticationChecker());
+        NettyWebContainer secured = new NettyWebContainer(new DefaultAuthenticationChecker());
         secured.registerHandler(GET, "/logs", request -> fail("Expired credentials must prevent access"));
         channel.pipeline().replace(handler, "secured", secured);
 

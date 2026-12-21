@@ -1,4 +1,4 @@
-package org.n2elg.log.web;
+package org.n2elg.log.web.sse;
 
 import static io.netty.handler.codec.http.HttpVersion.HTTP_1_1;
 import static io.netty.handler.codec.http.HttpHeaderNames.*;
@@ -19,7 +19,14 @@ import io.netty.channel.group.ChannelGroup;
 import io.netty.channel.group.DefaultChannelGroup;
 import io.netty.handler.codec.http.DefaultHttpContent;
 import io.netty.handler.codec.http.DefaultHttpResponse;
+import io.netty.util.AttributeKey;
 import io.netty.util.CharsetUtil;
+import io.netty.util.NettyRuntime;
+import io.netty.util.concurrent.DefaultEventExecutor;
+import io.netty.util.concurrent.DefaultEventExecutorGroup;
+import io.netty.util.concurrent.DefaultThreadFactory;
+import io.netty.util.concurrent.EventExecutor;
+import io.netty.util.concurrent.EventExecutorGroup;
 import io.netty.util.concurrent.GlobalEventExecutor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -31,9 +38,11 @@ public class SseStreamPublisher implements MsgDispatcher {
     private static final String SSE_EVENT_END = "\n\n";
     private static final String SSE_LINE_END = "\n";
     private static final Object LOCK = new Object();
-
+    private static final AttributeKey<EventExecutor> RENDER_EXECUTOR = AttributeKey.valueOf("sse.render");
     private static volatile SseStreamPublisher instance;
-    private final ChannelGroup channels = new DefaultChannelGroup(GlobalEventExecutor.INSTANCE);
+    private final ChannelGroup channels = new DefaultChannelGroup("sse-channels", GlobalEventExecutor.INSTANCE);
+    private final EventExecutorGroup renderGroup = new DefaultEventExecutorGroup(NettyRuntime.availableProcessors()/2, 
+                                                                new DefaultThreadFactory("SSE-Render", true));
     private final ScheduledExecutorService heartbeatExecutor;
     private final AtomicLong lastMessageTimestampMillis;
 
@@ -68,6 +77,7 @@ public class SseStreamPublisher implements MsgDispatcher {
         ctx.writeAndFlush(response);
         ctx.writeAndFlush(new DefaultHttpContent(Unpooled.copiedBuffer(("retry: " + HEARTBEAT_INTERVAL_MILLIS + "\n\n").getBytes(CharsetUtil.UTF_8))));
         ctx.writeAndFlush(new DefaultHttpContent(Unpooled.copiedBuffer(CONNECTED_EVENT.getBytes(CharsetUtil.UTF_8))));
+        ctx.channel().attr(RENDER_EXECUTOR).set(renderGroup.next());
         this.channels.add(ctx.channel());
         lastMessageTimestampMillis.set(System.currentTimeMillis());
         log.info("SSE Client connected: {}", ctx.channel().id().asShortText());
