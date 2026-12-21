@@ -8,7 +8,7 @@ import java.util.function.Function;
 
 import org.apache.logging.log4j.ThreadContext;
 import org.jctools.queues.varhandle.MpscVarHandleArrayQueue;
-import org.n2elg.log.logevent.LogstashLogEvent;
+import org.n2elg.log.logevent.LogstashEvent;
 import org.slf4j.Logger;
 
 import lombok.extern.slf4j.Slf4j;
@@ -36,7 +36,7 @@ public class LogDiskTransmitter implements LogTransmitter, Runnable {
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .addModule(new BlackbirdModule())
                 .build();
-        this.jsonReader = mapper.readerFor(new TypeReference<LogstashLogEvent>() {
+        this.jsonReader = mapper.readerFor(new TypeReference<LogstashEvent>() {
         });
         this.logWriter = logWriter;
         this.logStreamQueue = new MpscVarHandleArrayQueue<>(maxConcurrentLog);
@@ -118,7 +118,7 @@ public class LogDiskTransmitter implements LogTransmitter, Runnable {
 
     @SuppressWarnings("java:S2629")
     private void persistToDisk(String json, String lineSeparator) {
-        LogstashLogEvent event = this.jsonReader.readValue(json);
+        LogstashEvent event = this.jsonReader.readValue(json);
         // Timestamp
         ThreadContext.put("TS", event.getTimestamp());
         // Log Level

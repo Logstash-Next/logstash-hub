@@ -15,7 +15,7 @@ import lombok.ToString;
 @AllArgsConstructor
 @NoArgsConstructor
 @ToString
-public class LogstashLogEvent {
+public class LogstashEvent {
 
     @JsonProperty("@timestamp")
     private String timestamp;

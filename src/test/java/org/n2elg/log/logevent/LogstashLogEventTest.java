@@ -14,13 +14,13 @@ class LogstashLogEventTest {
 
     @Test
     void readsLogstashFieldNamesAfterThePackageMove() {
-        LogstashLogEvent event = mapper.readValue("""
+        LogstashEvent event = mapper.readValue("""
                 {"@timestamp":"2026-12-09T00:00:00Z","@version":"1","message":"hello",
                  "logger_name":"Service","thread_name":"worker","level":"WARN","source_host":"host",
                  "PID":"42","serviceName":"api","caller_method_name":"save","caller_class_name":"Service",
                  "caller_line_number":"17","caller_file_name":"Service.java","transactionId":"tx-1",
                  "stackTrace":"failure\\nat save"}
-                """, LogstashLogEvent.class);
+                """, LogstashEvent.class);
 
         assertAll(
                 () -> assertEquals("2026-12-09T00:00:00Z", event.getTimestamp()),
@@ -42,7 +42,7 @@ class LogstashLogEventTest {
 
     @Test
     void missingOptionalFieldsKeepTheirDefaults() {
-        LogstashLogEvent event = mapper.readValue("{}", LogstashLogEvent.class);
+        LogstashEvent event = mapper.readValue("{}", LogstashEvent.class);
 
         assertEquals("", event.getPID());
         assertEquals("unknown-service", event.getServiceName());
@@ -58,7 +58,7 @@ class LogstashLogEventTest {
                  "logger_name":"Service","thread_name":"worker","level":"INFO","source_host":"host",
                  "PID":"42","serviceName":"api","caller_method_name":"save"}
                 """;
-        LogstashLogEvent event = mapper.readValue(json, LogstashLogEvent.class);
+        LogstashEvent event = mapper.readValue(json, LogstashEvent.class);
 
         assertEquals(mapper.readTree(json), mapper.readTree(mapper.writeValueAsString(event)));
     }

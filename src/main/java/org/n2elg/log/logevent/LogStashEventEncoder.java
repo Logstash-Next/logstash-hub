@@ -9,20 +9,20 @@ import tools.jackson.databind.ObjectWriter;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.module.blackbird.BlackbirdModule;
 
-public class LogStashLogEventEncoder {
+public class LogStashEventEncoder {
 
     private final ObjectWriter jsonWriter;
 
-    public LogStashLogEventEncoder(){
+    public LogStashEventEncoder(){
         ObjectMapper mapper = JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .addModule(new BlackbirdModule())
                 .build();
-        this.jsonWriter = mapper.writerFor(new TypeReference<LogstashLogEvent>(){})
+        this.jsonWriter = mapper.writerFor(new TypeReference<LogstashEvent>(){})
                 .with(ALLOW_BACKSLASH_ESCAPING_ANY_CHARACTER);
     }
 
-    public String decode(LogstashLogEvent logEvent) {
+    public String decode(LogstashEvent logEvent) {
         try {
             return jsonWriter.writeValueAsString(logEvent);
         } catch (Exception e) {
